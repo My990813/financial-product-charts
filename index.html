@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>金融产品多维度走势图</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #f1f5f9;
+  --card-bg: #ffffff;
+  --border: #e2e8f0;
+  --text: #1e293b;
+  --text-secondary: #64748b;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --danger: #ef4444;
+  --danger-hover: #dc2626;
+  --high-color: #ef4444;
+  --low-color: #22c55e;
+  --close-color: #3b82f6;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+.container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+.header { text-align: center; margin-bottom: 28px; }
+.header h1 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+.header p { color: var(--text-secondary); font-size: 14px; }
+
+/* Buttons */
+.actions-bar {
+  display: flex; justify-content: center; gap: 10px;
+  margin-bottom: 24px; flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 9px 18px; border: none; border-radius: 8px;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+
+.btn-success { background: #10b981; color: #fff; }
+.btn-success:hover { background: #059669; }
+
+.btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+.btn-outline:hover { background: #f1f5f9; }
+
+.btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+.btn-xs { padding: 3px 8px; font-size: 11px; border-radius: 5px; }
+
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: var(--danger-hover); }
+
+.btn-warn { background: #f59e0b; color: #fff; }
+.btn-warn:hover { background: #d97706; }
+
+/* Product Panel */
+.products-panel {
+  background: var(--card-bg); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 24px; margin-bottom: 24px;
+}
+.products-panel h2 { font-size: 18px; margin-bottom: 20px; }
+
+.product-list { display: flex; flex-direction: column; gap: 18px; }
+.product-list.scrollable { max-height: 65vh; overflow-y: auto; padding-right: 6px; }
+
+/* Each product card */
+.product-card {
+  border: 2px solid var(--border); border-radius: 10px;
+  padding: 18px; position: relative;
+}
+
+.product-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 14px; gap: 12px;
+}
+
+.product-name-input {
+  flex: 1; border: none; border-bottom: 2px solid transparent;
+  font-size: 17px; font-weight: 700; padding: 4px 2px;
+  outline: none; background: transparent; color: var(--text);
+  transition: border-color 0.2s; min-width: 120px;
+}
+.product-name-input:focus { border-bottom-color: var(--primary); }
+.product-name-input::placeholder { color: #94a3b8; }
+
+.product-header-actions { display: flex; gap: 8px; }
+
+/* Entries table */
+.entries-table {
+  width: 100%; border-collapse: collapse; font-size: 13px;
+}
+
+.entries-table th {
+  padding: 8px 8px; font-size: 11px; font-weight: 700; text-align: center;
+  text-transform: uppercase; letter-spacing: 0.3px;
+  border-bottom: 2px solid var(--border); white-space: nowrap;
+}
+.entries-table th.th-date { text-align: left; }
+.th-high { color: var(--high-color); }
+.th-low { color: var(--low-color); }
+.th-close { color: var(--close-color); }
+
+.entries-table td { padding: 6px 8px; text-align: center; border-bottom: 1px solid var(--border); }
+.entries-table td.td-date { text-align: left; }
+
+.date-input {
+  padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 6px;
+  font-size: 13px; outline: none; background: #fff; color: var(--text);
+  width: 140px;
+}
+.date-input:focus { border-color: var(--primary); }
+
+.num-input {
+  padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 6px;
+  font-size: 13px; font-weight: 600; outline: none; text-align: center;
+  width: 100px; background: #fff; transition: border-color 0.15s;
+}
+.num-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(59,130,246,0.1); }
+
+.add-entry-row td { padding: 10px 8px 4px; }
+.add-entry-row .btn { white-space: nowrap; }
+
+.no-entries {
+  text-align: center; padding: 16px 8px; color: var(--text-secondary);
+  font-size: 13px; border-bottom: 1px solid var(--border);
+}
+
+/* Collapse row */
+.collapse-row td {
+  text-align: center; padding: 8px; border-bottom: none;
+}
+
+.collapsed-hint {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--text-secondary); font-size: 12px;
+  background: #f8fafc; padding: 5px 14px;
+  border-radius: 20px; border: 1px dashed var(--border);
+}
+
+/* Charts */
+.charts-section { display: flex; flex-direction: column; gap: 20px; }
+
+.chart-card {
+  background: var(--card-bg); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 20px;
+}
+
+.chart-card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px; gap: 12px;
+}
+
+.chart-card h3 { font-size: 16px; font-weight: 700; }
+.chart-header-high { color: var(--high-color); }
+.chart-header-low { color: var(--low-color); }
+.chart-header-close { color: var(--close-color); }
+
+.chart-wrapper { position: relative; width: 100%; height: 300px; }
+.chart-wrapper canvas { width: 100% !important; height: 100% !important; }
+
+/* Status Toast */
+.status-bar {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #1e293b; color: #fff; padding: 8px 20px; border-radius: 20px;
+  font-size: 13px; pointer-events: none; opacity: 0;
+  transition: opacity 0.3s; z-index: 100;
+}
+.status-bar.show { opacity: 1; }
+
+.empty-hint {
+  text-align: center; padding: 40px; color: var(--text-secondary); font-size: 14px;
+  line-height: 1.8;
+}
+
+@media (max-width: 768px) {
+  .container { padding: 12px; }
+  .header h1 { font-size: 22px; }
+  .chart-wrapper { height: 220px; }
+  .entries-table { font-size: 12px; }
+  .date-input { width: 120px; }
+  .num-input { width: 70px; }
+  .product-header { flex-wrap: wrap; }
+  .chart-card-header { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>📊 金融产品多维度走势图</h1>
+    <p>为每个产品添加多天数据（日期 + 最高/最低/收盘）— 图表实时联动 · 鼠标悬停读数 · 超15天自动缩窗</p>
+  </div>
+
+  <div class="actions-bar">
+    <button class="btn btn-primary" id="btnAdd" onclick="addProduct()">＋ 新增金融产品</button>
+    <button class="btn btn-success" onclick="saveAll()" id="btnSaveAll">💾 保存全部</button>
+    <button class="btn btn-outline" onclick="clearAll()">🗑 清空全部</button>
+  </div>
+
+  <div class="products-panel" id="productsPanel">
+    <h2>📋 金融产品数据输入 <span style="font-size:13px;font-weight:400;color:var(--text-secondary);">（超5条可折叠隐藏，数据仍参与图表）</span></h2>
+    <div class="product-list" id="productList">
+      <div class="empty-hint">
+        <p>暂无金融产品</p>
+        <p>点击「新增金融产品」开始添加</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="charts-section">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <h3 class="chart-header-high">🔴 最高点走势</h3>
+        <button class="btn btn-outline btn-sm" id="btnZoomHigh" onclick="toggleChartZoom('high')" style="display:none;">📅 最近15天</button>
+      </div>
+      <div class="chart-wrapper"><canvas id="chartHigh"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <h3 class="chart-header-low">🟢 最低点走势</h3>
+        <button class="btn btn-outline btn-sm" id="btnZoomLow" onclick="toggleChartZoom('low')" style="display:none;">📅 最近15天</button>
+      </div>
+      <div class="chart-wrapper"><canvas id="chartLow"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <h3 class="chart-header-close">🔵 收盘价走势</h3>
+        <button class="btn btn-outline btn-sm" id="btnZoomClose" onclick="toggleChartZoom('close')" style="display:none;">📅 最近15天</button>
+      </div>
+      <div class="chart-wrapper"><canvas id="chartClose"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="status-bar" id="statusBar"></div>
+
+<script>
+// ===== State =====
+const MAX_PRODUCTS = 20;
+const TABLE_VISIBLE_COUNT = 5;   // Table shows last N entries, rest hidden
+const CHART_DEFAULT_DAYS = 15;   // Chart auto-shows last N days
+
+let products = [];
+let productIdCounter = 0;
+let entryIdCounter = 0;
+let charts = { high: null, low: null, close: null };
+
+// Collapse state for each product's table entries (Set of product IDs that are expanded)
+let expandedProducts = new Set();
+// Chart zoom state: false = last 15 days, true = show all
+let chartShowAll = { high: false, low: false, close: false };
+
+const COLORS = [
+  '#ef4444','#3b82f6','#22c55e','#f59e0b','#8b5cf6',
+  '#ec4899','#06b6d4','#f97316','#14b8a6','#6366f1',
+  '#e11d48','#0284c7','#15803d','#d97706','#7c3aed',
+  '#db2777','#0891b2','#ea580c','#0d9488','#4f46e5'
+];
+
+// ===== Date helpers =====
+function parseDate(str) {
+  if (!str) return null;
+  const parts = str.split('-');
+  if (parts.length !== 3) return null;
+  return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+}
+
+function addDays(dateStr, days) {
+  const d = parseDate(dateStr);
+  if (!d) return getTodayStr();
+  d.setDate(d.getDate() + days);
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
+function getTodayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ===== Persistence =====
+function saveToStorage() {
+  localStorage.setItem('finance_v2_products', JSON.stringify(products));
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem('finance_v2_products');
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data) || data.length === 0) return false;
+
+    // Check if old format (has .high directly on product) — migrate
+    if (data[0].high !== undefined && !data[0].entries) {
+      products = data.map((p, i) => ({
+        id: p.id,
+        name: p.name || `产品${i + 1}`,
+        entries: (p.high || p.low || p.close) ? [{
+          eid: entryIdCounter++,
+          date: '2026-06-01',
+          high: p.high || '',
+          low: p.low || '',
+          close: p.close || ''
+        }] : []
+      }));
+    } else {
+      products = data;
+    }
+
+    productIdCounter = products.length > 0
+      ? Math.max(...products.map(p => p.id)) + 1 : 0;
+
+    products.forEach(p => {
+      p.entries = p.entries || [];
+      p.entries.forEach(e => {
+        if (e.eid === undefined) e.eid = entryIdCounter++;
+      });
+    });
+    const maxEid = products.flatMap(p => p.entries).reduce((m, e) => Math.max(m, e.eid || 0), 0);
+    entryIdCounter = maxEid + 1;
+
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// ===== Product CRUD =====
+function addProduct(name) {
+  if (products.length >= MAX_PRODUCTS) {
+    showStatus('已达到最大数量（20个）');
+    return;
+  }
+  // Prompt for product name if not provided
+  if (!name) {
+    name = prompt('请输入金融产品名称：', `产品${products.length + 1}`);
+    if (!name || name.trim() === '') return; // cancelled or empty
+    name = name.trim();
+  }
+  products.push({
+    id: productIdCounter++,
+    name: name,
+    entries: []
+  });
+  saveToStorage();
+  updateAddButton();
+  renderProducts();
+  updateAllCharts();
+}
+
+function removeProduct(id) {
+  products = products.filter(p => p.id !== id);
+  expandedProducts.delete(id);
+  saveToStorage();
+  updateAddButton();
+  renderProducts();
+  updateAllCharts();
+}
+
+function updateProductName(id, name) {
+  const p = products.find(p => p.id === id);
+  if (p) { p.name = name; updateAllCharts(); }
+}
+
+function addEntry(productId) {
+  const p = products.find(p => p.id === productId);
+  if (!p) return;
+
+  // Default date = previous entry's date + 1 day
+  let defaultDate = getTodayStr();
+  if (p.entries && p.entries.length > 0) {
+    const sorted = [...p.entries].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const lastDate = sorted[sorted.length - 1].date;
+    if (lastDate) {
+      defaultDate = addDays(lastDate, 1);
+    }
+  }
+
+  p.entries.push({
+    eid: entryIdCounter++,
+    date: defaultDate,
+    high: '',
+    low: '',
+    close: ''
+  });
+
+  // Auto-expand this product so user can see the new entry
+  expandedProducts.add(productId);
+
+  renderProducts();
+  updateAllCharts();
+}
+
+function updateEntry(productId, eid, field, value) {
+  const p = products.find(p => p.id === productId);
+  if (!p) return;
+  const e = p.entries.find(e => e.eid === eid);
+  if (!e) return;
+  if (field === 'date') {
+    e.date = value;
+  } else {
+    e[field] = value;
+  }
+  updateAllCharts();
+}
+
+function removeEntry(productId, eid) {
+  const p = products.find(p => p.id === productId);
+  if (!p) return;
+  p.entries = p.entries.filter(e => e.eid !== eid);
+  renderProducts();
+  updateAllCharts();
+}
+
+function toggleProductExpand(productId) {
+  if (expandedProducts.has(productId)) {
+    expandedProducts.delete(productId);
+  } else {
+    expandedProducts.add(productId);
+  }
+  renderProducts();
+}
+
+function saveProduct(id) {
+  const p = products.find(p => p.id === id);
+  if (p) {
+    saveToStorage();
+    showStatus(`「${p.name}」已保存`);
+  }
+}
+
+function saveAll() {
+  collectCurrentData();
+  saveToStorage();
+  updateAllCharts();
+  const count = products.length;
+  showStatus(count === 0 ? '暂无数据可保存' : `已保存 ${count} 个产品`);
+}
+
+function clearAll() {
+  if (products.length === 0) return;
+  if (!confirm('确定要清空全部数据吗？此操作不可恢复。')) return;
+  products = [];
+  productIdCounter = 0;
+  entryIdCounter = 0;
+  expandedProducts.clear();
+  chartShowAll = { high: false, low: false, close: false };
+  saveToStorage();
+  updateAddButton();
+  renderProducts();
+  updateAllCharts();
+  showStatus('已清空');
+}
+
+function updateAddButton() {
+  const btn = document.getElementById('btnAdd');
+  btn.disabled = products.length >= MAX_PRODUCTS;
+  btn.textContent = products.length >= MAX_PRODUCTS
+    ? `已达上限（${MAX_PRODUCTS}个）` : '＋ 新增金融产品';
+}
+
+// ===== Collect current input values =====
+function collectCurrentData() {
+  document.querySelectorAll('.product-card').forEach(card => {
+    const pid = parseInt(card.dataset.pid);
+    const nameInput = card.querySelector('.product-name-input');
+    if (nameInput) {
+      const p = products.find(p => p.id === pid);
+      if (p) p.name = nameInput.value || p.name;
+    }
+    card.querySelectorAll('.entry-row').forEach(row => {
+      const eid = parseInt(row.dataset.eid);
+      const dateInput = row.querySelector('.date-input');
+      const highInput = row.querySelector('.num-input-high');
+      const lowInput = row.querySelector('.num-input-low');
+      const closeInput = row.querySelector('.num-input-close');
+      const p = products.find(p => p.id === pid);
+      if (!p) return;
+      const e = p.entries.find(e => e.eid === eid);
+      if (!e) return;
+      if (dateInput) e.date = dateInput.value;
+      if (highInput) e.high = highInput.value;
+      if (lowInput) e.low = lowInput.value;
+      if (closeInput) e.close = closeInput.value;
+    });
+  });
+}
+
+// ===== UI Rendering =====
+function renderProducts() {
+  collectCurrentData();
+
+  const container = document.getElementById('productList');
+
+  if (products.length === 0) {
+    container.className = 'product-list';
+    container.innerHTML = '<div class="empty-hint"><p>暂无金融产品</p><p>点击「新增金融产品」开始添加</p></div>';
+    return;
+  }
+
+  container.className = products.length > 4 ? 'product-list scrollable' : 'product-list';
+
+  container.innerHTML = products.map(p => {
+    const color = COLORS[p.id % COLORS.length];
+    const entries = p.entries || [];
+    const isExpanded = expandedProducts.has(p.id);
+
+    let entriesHtml = '';
+    if (entries.length === 0) {
+      entriesHtml = '<tr><td colspan="5" class="no-entries">暂无日期记录，点击下方按钮添加</td></tr>';
+    } else {
+      // Sort entries by date ascending
+      const sorted = [...entries].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      const needCollapse = sorted.length > TABLE_VISIBLE_COUNT;
+      const visibleEntries = (needCollapse && !isExpanded)
+        ? sorted.slice(-TABLE_VISIBLE_COUNT)
+        : sorted;
+      const hiddenCount = needCollapse ? sorted.length - TABLE_VISIBLE_COUNT : 0;
+
+      if (needCollapse && !isExpanded) {
+        // Show a "collapsed" indicator row before the visible rows
+        entriesHtml += `
+        <tr class="collapse-row">
+          <td colspan="5">
+            <span class="collapsed-hint">
+              🔽 已隐藏 ${hiddenCount} 条旧记录
+              <button class="btn btn-outline btn-xs"
+                onclick="toggleProductExpand(${p.id})">
+                📋 展开全部（${sorted.length}条）
+              </button>
+            </span>
+          </td>
+        </tr>`;
+      } else if (needCollapse && isExpanded) {
+        // Show a "collapse" indicator row at the top
+        entriesHtml += `
+        <tr class="collapse-row">
+          <td colspan="5">
+            <span class="collapsed-hint">
+              📂 已展开全部 ${sorted.length} 条记录
+              <button class="btn btn-warn btn-xs"
+                onclick="toggleProductExpand(${p.id})">
+                🔼 收起（仅显示最近${TABLE_VISIBLE_COUNT}条）
+              </button>
+            </span>
+          </td>
+        </tr>`;
+      }
+
+      entriesHtml += visibleEntries.map(e => `
+        <tr class="entry-row" data-eid="${e.eid}">
+          <td class="td-date">
+            <input type="date" class="date-input"
+              value="${escapeHtml(e.date || '')}"
+              onchange="updateEntry(${p.id}, ${e.eid}, 'date', this.value)"
+            />
+          </td>
+          <td>
+            <input type="number" class="num-input num-input-high" step="any" placeholder="--"
+              value="${escapeHtml(e.high || '')}"
+              oninput="updateEntry(${p.id}, ${e.eid}, 'high', this.value)"
+            />
+          </td>
+          <td>
+            <input type="number" class="num-input num-input-low" step="any" placeholder="--"
+              value="${escapeHtml(e.low || '')}"
+              oninput="updateEntry(${p.id}, ${e.eid}, 'low', this.value)"
+            />
+          </td>
+          <td>
+            <input type="number" class="num-input num-input-close" step="any" placeholder="--"
+              value="${escapeHtml(e.close || '')}"
+              oninput="updateEntry(${p.id}, ${e.eid}, 'close', this.value)"
+            />
+          </td>
+          <td>
+            <button class="btn btn-danger btn-xs" onclick="removeEntry(${p.id}, ${e.eid})" title="删除此记录">✕</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    return `
+    <div class="product-card" data-pid="${p.id}" style="border-left: 4px solid ${color};">
+      <div class="product-header">
+        <input type="text" class="product-name-input"
+          value="${escapeHtml(p.name)}" maxlength="30"
+          onblur="updateProductName(${p.id}, this.value)"
+          placeholder="输入产品名称"
+        />
+        <div class="product-header-actions">
+          <button class="btn btn-success btn-sm" onclick="saveProduct(${p.id})">💾 保存</button>
+          <button class="btn btn-danger btn-sm" onclick="removeProduct(${p.id})">🗑 清空产品</button>
+        </div>
+      </div>
+      <table class="entries-table">
+        <thead>
+          <tr>
+            <th class="th-date">📅 日期</th>
+            <th class="th-high">🔴 最高点</th>
+            <th class="th-low">🟢 最低点</th>
+            <th class="th-close">🔵 收盘价</th>
+            <th style="width:36px"></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${entriesHtml}
+          <tr class="add-entry-row">
+            <td colspan="5" style="text-align:left;">
+              <button class="btn btn-outline btn-sm" onclick="addEntry(${p.id})">＋ 新增一天数据</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+  }).join('');
+}
+
+// ===== Charts =====
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function buildChartDatasets(field) {
+  // Collect all unique dates across all products
+  const allDates = new Set();
+  products.forEach(p => {
+    (p.entries || []).forEach(e => {
+      if (e.date) allDates.add(e.date);
+    });
+  });
+  let sortedDates = [...allDates].sort();
+
+  // Auto-zoom to last N days if needed
+  const totalDates = sortedDates.length;
+  const showAll = chartShowAll[field] || false;
+  let effectiveDates = sortedDates;
+
+  if (!showAll && totalDates > CHART_DEFAULT_DAYS) {
+    effectiveDates = sortedDates.slice(-CHART_DEFAULT_DAYS);
+  }
+
+  if (effectiveDates.length === 0) return { labels: [], datasets: [], totalDates: 0 };
+
+  const datasets = [];
+
+  products.forEach(p => {
+    const dateMap = {};
+    (p.entries || []).forEach(e => {
+      if (e.date) {
+        const val = parseFloat(e[field]);
+        dateMap[e.date] = isNaN(val) ? null : val;
+      }
+    });
+
+    const data = effectiveDates.map(d => (dateMap[d] !== undefined ? dateMap[d] : null));
+    const hasValue = data.some(v => v !== null);
+    if (!hasValue) return;
+
+    const color = COLORS[p.id % COLORS.length];
+    datasets.push({
+      label: p.name,
+      data,
+      borderColor: color,
+      backgroundColor: hexToRgba(color, 0.08),
+      borderWidth: 2.5,
+      pointRadius: 4,
+      pointHoverRadius: 7,
+      pointBackgroundColor: color,
+      pointBorderColor: '#fff',
+      pointBorderWidth: 2,
+      tension: 0.2,
+      fill: false,
+      spanGaps: false,
+    });
+  });
+
+  return { labels: effectiveDates, datasets, totalDates };
+}
+
+function toggleChartZoom(field) {
+  chartShowAll[field] = !chartShowAll[field];
+  updateAllCharts();
+  updateZoomButtons();
+}
+
+function updateZoomButtons() {
+  ['high', 'low', 'close'].forEach(field => {
+    const btn = document.getElementById('btnZoom' + field.charAt(0).toUpperCase() + field.slice(1));
+    if (!btn) return;
+
+    // Count total dates
+    const allDates = new Set();
+    products.forEach(p => {
+      (p.entries || []).forEach(e => { if (e.date) allDates.add(e.date); });
+    });
+    const totalDates = allDates.size;
+
+    if (totalDates <= CHART_DEFAULT_DAYS) {
+      btn.style.display = 'none';
+    } else {
+      btn.style.display = 'inline-flex';
+      if (chartShowAll[field]) {
+        btn.innerHTML = '📅 全部（' + totalDates + '天）';
+      } else {
+        btn.innerHTML = '📅 最近' + CHART_DEFAULT_DAYS + '天';
+      }
+    }
+  });
+}
+
+const chartOptions = (yLabel) => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: {
+    legend: {
+      display: true, position: 'top',
+      labels: { usePointStyle: true, padding: 16, font: { size: 12 } },
+    },
+    tooltip: {
+      backgroundColor: 'rgba(30, 41, 59, 0.95)',
+      titleFont: { size: 13, weight: 'bold' },
+      bodyFont: { size: 12 },
+      padding: 12, cornerRadius: 8,
+      callbacks: {
+        label: function(ctx) {
+          if (ctx.parsed.y === null || ctx.parsed.y === undefined) {
+            return `${ctx.dataset.label}: 无数据`;
+          }
+          return `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+        }
+      }
+    },
+  },
+  scales: {
+    x: {
+      title: { display: true, text: '日期', font: { size: 12, weight: 'bold' } },
+      ticks: { maxRotation: 45, font: { size: 11 } },
+    },
+    y: {
+      title: { display: true, text: yLabel, font: { size: 12, weight: 'bold' } },
+      beginAtZero: false,
+      ticks: {
+        font: { size: 11 },
+        callback: v => v.toLocaleString('zh-CN', { maximumFractionDigits: 2 }),
+      },
+    },
+  },
+});
+
+function createOrUpdateChart(canvasId, field, yLabel) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  const { labels, datasets } = buildChartDatasets(field);
+
+  if (charts[field]) {
+    charts[field].data.labels = labels;
+    charts[field].data.datasets = datasets;
+    charts[field].update('none');
+  } else {
+    charts[field] = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets },
+      options: chartOptions(yLabel),
+    });
+  }
+}
+
+function updateAllCharts() {
+  collectCurrentData();
+  createOrUpdateChart('chartHigh', 'high', '最高点');
+  createOrUpdateChart('chartLow', 'low', '最低点');
+  createOrUpdateChart('chartClose', 'close', '收盘价');
+  updateZoomButtons();
+}
+
+// ===== Status Toast =====
+function showStatus(msg) {
+  const bar = document.getElementById('statusBar');
+  bar.textContent = msg;
+  bar.classList.add('show');
+  clearTimeout(bar._timeout);
+  bar._timeout = setTimeout(() => bar.classList.remove('show'), 2000);
+}
+
+// ===== Init =====
+function init() {
+  const hasData = loadFromStorage();
+  updateAddButton();
+
+  if (hasData && products.length > 0) {
+    renderProducts();
+    updateAllCharts();
+  } else {
+    // No data yet — prompt user to create first product
+    addProduct();
+  }
+}
+
+init();
+
+document.addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault();
+    saveAll();
+  }
+});
+</script>
+</body>
+</html>
